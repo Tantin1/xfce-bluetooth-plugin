@@ -1113,6 +1113,27 @@ on_bt_changed (gpointer user_data)
 
 /* ---------- callbacks del panel ---------- */
 
+/* Con el menú abierto no se muestra el cartelito de ayuda del botón: tapa
+ * el menú y repite lo que ya se ve ahí. Botón apretado = menú abierto (lo
+ * suelta el cierre lógico, así que vuelve apenas empieza el fundido). No
+ * alcanza con devolver FALSE: el manejador propio de GTK corre después y
+ * mostraría el texto igual; hay que cortar la emisión. Tampoco sirve
+ * apagar "has-tooltip" al abrir: on_bt_changed_cb lo vuelve a prender al
+ * poner el texto. */
+static gboolean
+on_button_query_tooltip (GtkWidget  *widget,
+                         gint        x,
+                         gint        y,
+                         gboolean    keyboard_mode,
+                         GtkTooltip *tooltip,
+                         BtPlugin   *bp)
+{
+    (void) x; (void) y; (void) keyboard_mode; (void) tooltip; (void) bp;
+    if (gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (widget)))
+        g_signal_stop_emission_by_name (widget, "query-tooltip");
+    return FALSE;   /* cerrado: sigue GTK y muestra el texto de siempre */
+}
+
 static void
 on_button_toggled (GtkToggleButton *btn, BtPlugin *bp)
 {
@@ -1136,6 +1157,8 @@ on_button_toggled (GtkToggleButton *btn, BtPlugin *bp)
                            GINT_TO_POINTER (!bp->animations));
         popup_show (bp->popup, bp->plugin, bp->button, bp->conn,
                     bp->popup_width, bp->popup_height);
+        /* Si el cartelito ya estaba a la vista, se va en el acto. */
+        gtk_widget_trigger_tooltip_query (bp->button);
     } else {
         popup_close (bp->popup);   /* lo cerró el usuario: con fundido */
     }
@@ -1258,8 +1281,12 @@ bt_plugin_new (XfcePanelPlugin *plugin)
 
     load_config (bp);
 
-    bp->button = gtk_toggle_button_new ();
-    gtk_button_set_relief (GTK_BUTTON (bp->button), GTK_RELIEF_NONE);
+    /* El botón de los complementos nativos: sin relieve y SIN FOCO (ni al
+     * hacer clic ni con Tab). Con un botón común de GTK, el clic le dejaba
+     * el foco del teclado y en Wayland, cuando el menú se cerraba y el
+     * compositor le devolvía el teclado al panel, quedaba dibujado con el
+     * recuadro de foco, como si se hubiera llegado con Tab. */
+    bp->button = xfce_panel_create_toggle_button ();
     gtk_widget_set_tooltip_text (bp->button, _("Bluetooth"));
     xfce_panel_plugin_set_shrink (plugin, TRUE);
     xfce_panel_plugin_set_small  (plugin, TRUE);
@@ -1306,6 +1333,8 @@ bt_plugin_new (XfcePanelPlugin *plugin)
     g_signal_connect (plugin, "nrows-changed", G_CALLBACK (on_nrows_changed), bp);
     g_signal_connect (plugin, "mode-changed",  G_CALLBACK (on_mode_changed),  bp);
     g_signal_connect (bp->button, "toggled",  G_CALLBACK (on_button_toggled), bp);
+    g_signal_connect (bp->button, "query-tooltip",
+                      G_CALLBACK (on_button_query_tooltip), bp);
 
     if (bp->conn && !bp->is_duplicate)
         bp->signal_ids = bt_subscribe_signals (bp->conn, on_bt_changed, bp);
