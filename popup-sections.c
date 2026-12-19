@@ -163,6 +163,9 @@ make_adapter_section (BtPopup *popup, BtAdapter *ad, gboolean show_header)
         gtk_label_set_markup (GTK_LABEL (header), markup);
         g_free (markup);
         gtk_label_set_xalign (GTK_LABEL (header), 0.0);
+        /* El nombre del adaptador lo elige el usuario (suele ser el del
+         * equipo) y puede ser largo: se corta con «…» en vez de ensanchar. */
+        gtk_label_set_ellipsize (GTK_LABEL (header), PANGO_ELLIPSIZE_END);
         gtk_box_pack_start (GTK_BOX (header_row), header, TRUE, TRUE, 0);
 
         GtkWidget *ad_switch = gtk_switch_new ();
@@ -619,9 +622,31 @@ rebuild_ui (BtPopup *popup)
         GtkWidget *ricon = gtk_image_new_from_icon_name ("view-refresh-symbolic",
                                                          GTK_ICON_SIZE_MENU);
         gtk_box_pack_start (GTK_BOX (rbox), ricon, FALSE, FALSE, 0);
-        popup->refresh_label = gtk_label_new (popup->scanning ? _("Searching…")
-                                                              : _("Search"));
-        gtk_box_pack_start (GTK_BOX (rbox), popup->refresh_label, FALSE, FALSE, 0);
+        /* Los dos textos en una pila: el botón mide siempre lo del más
+         * largo y no cambia de tamaño al pasar de «Buscar» a «Buscando…»
+         * (como el «Actualizar» del plugin de red). Cada texto parte en dos
+         * renglones si no entra: «Bezig met zoeken…» en neerlandés no entra
+         * en un renglón con la ventana de 300 px. Corta dentro de la
+         * palabra solo si ni así entra («Wyszukiwanie…», polaco, 300 px).
+         * refresh_label es la pila; popup.c cambia la página visible. */
+        GtkWidget *stack = gtk_stack_new ();
+        gtk_stack_set_homogeneous (GTK_STACK (stack), TRUE);
+        gtk_stack_set_transition_type (GTK_STACK (stack),
+                                       GTK_STACK_TRANSITION_TYPE_NONE);
+        const gchar *texts[] = { _("Search"), _("Searching…") };
+        const gchar *names[] = { "search", "searching" };
+        for (guint i = 0; i < 2; i++) {
+            GtkWidget *l = gtk_label_new (texts[i]);
+            gtk_label_set_line_wrap (GTK_LABEL (l), TRUE);
+            gtk_label_set_line_wrap_mode (GTK_LABEL (l), PANGO_WRAP_WORD_CHAR);
+            gtk_label_set_xalign (GTK_LABEL (l), 0.0);
+            gtk_stack_add_named (GTK_STACK (stack), l, names[i]);
+        }
+        gtk_widget_show_all (stack);
+        gtk_stack_set_visible_child_name (GTK_STACK (stack),
+                                          popup->scanning ? "searching" : "search");
+        popup->refresh_label = stack;
+        gtk_box_pack_start (GTK_BOX (rbox), stack, FALSE, FALSE, 0);
         gtk_container_add (GTK_CONTAINER (popup->refresh_button), rbox);
     }
     gtk_button_set_relief (GTK_BUTTON (popup->refresh_button), GTK_RELIEF_NONE);

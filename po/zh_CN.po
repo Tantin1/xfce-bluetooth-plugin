@@ -838,5 +838,32 @@ msgid ""
 "its details."
 msgstr "打开窗口以及展开设备或其详细信息时使用平滑过渡效果。"
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "按钮大小："
+
+#: plugin.c:821
+msgid "Small"
+msgstr "小"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "中"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "大"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "自定义"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "小、中、大使用面板的图标大小，只改变图标周围的空白。大是正方形按钮。自定义可让你自行设置每个大小。"
+
 #~ msgid "Device disconnected"
 #~ msgstr "设备已断开"

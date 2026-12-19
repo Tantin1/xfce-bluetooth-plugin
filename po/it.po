@@ -859,5 +859,32 @@ msgid ""
 "its details."
 msgstr "Transizioni fluide all'apertura della finestra e quando si espande un dispositivo o i suoi dettagli."
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "Dimensione del pulsante:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "Piccolo"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "Medio"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "Grande"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "Personalizzato"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "Piccolo, Medio e Grande usano la dimensione delle icone del pannello e cambiano solo lo spazio intorno all'icona. Grande è un pulsante quadrato. Personalizzato permette di impostare ogni dimensione a mano."
+
 #~ msgid "Device disconnected"
 #~ msgstr "Dispositivo disconnesso"

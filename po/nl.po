@@ -860,5 +860,32 @@ msgid ""
 "its details."
 msgstr "Vloeiende overgangen bij het openen van het venster en bij het uitklappen van een apparaat of de details ervan."
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "Knopgrootte:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "Klein"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "Middel"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "Groot"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "Aangepast"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "Klein, Middel en Groot gebruiken de pictogramgrootte van het paneel en veranderen alleen de ruimte rond het pictogram. Groot is een vierkante knop. Met Aangepast stelt u elke grootte zelf in."
+
 #~ msgid "Device disconnected"
 #~ msgstr "Apparaat verbroken"

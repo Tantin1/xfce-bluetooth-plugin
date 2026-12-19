@@ -43,7 +43,8 @@ typedef struct {
     GtkWidget *bt_switch;
     gulong     bt_switch_handler;
 
-    /* Botón "Buscar" + su label, para cambiar el texto sin reconstruir. */
+    /* Botón "Buscar" + la pila con sus dos textos ("search" y "searching"),
+     * para cambiar el texto sin reconstruir ni cambiar el ancho. */
     GtkWidget *refresh_button;
     GtkWidget *refresh_label;
 
@@ -93,7 +94,8 @@ typedef struct {
     /* Aspecto del tema (ver popup_update_rounding en popup.c). frame: caja
      * con nombre de componente "popover" que contiene todo; el tema le pone
      * fondo, borde, esquinas y colores de letra. rounded: TRUE si la ventana
-     * tiene transparencia y se ven las esquinas redondeadas. outer_box: la
+     * tiene transparencia (con compositor, en los tres estilos; las esquinas
+     * redondeadas solo en flotante). outer_box: la
      * caja de adentro. composited_handler: aviso de que el compositor se
      * prendió o se apagó. */
     GtkWidget *frame;              /* marco visible, componente "menu" */

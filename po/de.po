@@ -865,5 +865,32 @@ msgid ""
 "its details."
 msgstr "Sanfte Übergänge beim Öffnen des Fensters und beim Aufklappen eines Geräts oder seiner Details."
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "Schaltflächengröße:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "Klein"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "Mittel"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "Groß"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "Benutzerdefiniert"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "Klein, Mittel und Groß verwenden die Symbolgröße der Leiste und ändern nur den Platz um das Symbol. Groß ist eine quadratische Schaltfläche. Mit Benutzerdefiniert legen Sie jede Größe selbst fest."
+
 #~ msgid "Device disconnected"
 #~ msgstr "Gerät getrennt"

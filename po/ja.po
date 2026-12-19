@@ -857,5 +857,32 @@ msgid ""
 "its details."
 msgstr "ウィンドウを開くときや、デバイスやその詳細を展開するときに滑らかに切り替えます。"
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "ボタンのサイズ:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "小"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "中"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "大"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "カスタム"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "小・中・大はパネルのアイコンサイズを使い、アイコンの周りの余白だけを変えます。大は正方形のボタンです。カスタムではすべてのサイズを自分で設定できます。"
+
 #~ msgid "Device disconnected"
 #~ msgstr "デバイスが切断されました"

@@ -851,5 +851,32 @@ msgid ""
 "its details."
 msgstr "Pencere açılırken ve bir cihaz ya da ayrıntıları genişletilirken yumuşak geçişler."
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "Düğme boyutu:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "Küçük"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "Orta"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "Büyük"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "Özel"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "Küçük, Orta ve Büyük panelin simge boyutunu kullanır ve yalnızca simgenin etrafındaki boşluğu değiştirir. Büyük kare bir düğmedir. Özel ile her boyutu kendiniz ayarlayabilirsiniz."
+
 #~ msgid "Device disconnected"
 #~ msgstr "Cihazın bağlantısı kesildi"

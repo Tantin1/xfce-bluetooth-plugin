@@ -857,5 +857,32 @@ msgid ""
 "its details."
 msgstr "Плавные переходы при открытии окна и при раскрытии устройства или его подробностей."
 
+#: plugin.c:816
+msgid "Button size:"
+msgstr "Размер кнопки:"
+
+#: plugin.c:821
+msgid "Small"
+msgstr "Маленький"
+
+#: plugin.c:823
+msgid "Medium"
+msgstr "Средний"
+
+#: plugin.c:825
+msgid "Large"
+msgstr "Большой"
+
+#: plugin.c:827
+msgid "Custom"
+msgstr "Свой"
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr "Маленький, Средний и Большой используют размер значков панели и меняют только отступы вокруг значка. Большой — квадратная кнопка. Свой позволяет задать каждый размер вручную."
+
 #~ msgid "Device disconnected"
 #~ msgstr "Устройство отключено"

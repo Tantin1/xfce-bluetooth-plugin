@@ -32,6 +32,19 @@
 #define DEFAULT_SHOW_UNNAMED        TRUE
 #define DEFAULT_HIDE_WHEN_OFF       FALSE
 
+/* Perfiles de tamaño del botón del panel (receta común a los complementos
+ * de red, extraíbles y Bluetooth: mismos nombres y mismas medidas, para que
+ * los tres se vean parejos). El orden es el de la lista de Propiedades. Los
+ * tres primeros usan el tamaño de íconos del panel y solo cambian el
+ * espacio alrededor del ícono. */
+enum {
+    BT_SIZE_SMALL,     /* justo el ícono, sin espacio a los costados */
+    BT_SIZE_MEDIUM,    /* tres octavos del camino entre Pequeño y Grande */
+    BT_SIZE_LARGE,     /* cuadrado, del alto de una fila del panel */
+    BT_SIZE_CUSTOM     /* botón cuadrado, tamaño del plugin y del ícono a mano */
+};
+#define DEFAULT_SIZE_PROFILE        BT_SIZE_SMALL
+
 /* Recibir archivos arranca APAGADO a propósito: dejarlo prendido anuncia al
  * mundo que este equipo acepta archivos y mantiene un servicio más vivo.
  * Eso se elige, no se impone. */
@@ -75,6 +88,7 @@ typedef struct {
     GDBusConnection *conn;
     BtAgent         *agent;
 
+    gint      size_profile;     /* BT_SIZE_* */
     gboolean  square_button;
     gint      plugin_size;
     gboolean  use_panel_icon;
@@ -134,13 +148,28 @@ static gpointer bt_real_instance = NULL;
 
 /* ---------- ícono del botón del panel ---------- */
 
+/* Tamaño del ícono que corresponde: el que el panel pide a todos sus
+ * complementos, salvo en Personalizado con «Usar el tamaño del panel»
+ * desmarcado. */
+static gint
+effective_icon_size (BtPlugin *bp)
+{
+    if (bp->size_profile != BT_SIZE_CUSTOM || bp->use_panel_icon)
+        return xfce_panel_plugin_get_icon_size (bp->plugin);
+    return bp->icon_size;
+}
+
 static void
 update_panel_icon (BtPlugin *bp, gboolean available, gboolean powered,
                    gint n_connected)
 {
-    gint icon_px = bp->use_panel_icon
-                   ? xfce_panel_plugin_get_icon_size (bp->plugin)
-                   : bp->icon_size;
+    gint icon_px = effective_icon_size (bp);
+
+    /* La ruedita, a diferencia de un ícono, se dibuja del tamaño de todo el
+     * espacio que le dan: con Mediano o Grande salía más grande que el
+     * ícono. Se la fija al tamaño del ícono, centrada. */
+    if (bp->spinner != NULL)
+        gtk_widget_set_size_request (bp->spinner, icon_px, icon_px);
 
     bp->last_available = available;
     bp->last_powered   = powered;
@@ -190,7 +219,30 @@ apply_config (BtPlugin *bp)
          * en el modo barra de escritorio, donde las filas son columnas. */
         ps /= MAX (1, (gint) xfce_panel_plugin_get_nrows (plugin));
 
-        if (bp->square_button)
+        /* Largo del botón según el perfil. Mediano se calcula a partir de
+         * Pequeño y Grande (3/8 del camino), redondeado a número par para
+         * que el espacio agregado quede igual a los dos lados del ícono. */
+        gint     icon   = effective_icon_size (bp);
+        gint     small  = MIN (icon, ps);
+        gboolean square = FALSE;
+        gint     length = bp->plugin_size;
+
+        switch (bp->size_profile) {
+        case BT_SIZE_SMALL:
+            length = small;
+            break;
+        case BT_SIZE_MEDIUM:
+            length = small + (MAX (ps - small, 0) * 3 / 8) / 2 * 2;
+            break;
+        case BT_SIZE_LARGE:
+            square = TRUE;
+            break;
+        default:
+            square = bp->square_button;
+            break;
+        }
+
+        if (square)
             css = g_strdup_printf (
                 "button{padding:0;margin:0;min-width:%dpx;min-height:%dpx;border:none;}",
                 ps, ps);
@@ -199,11 +251,11 @@ apply_config (BtPlugin *bp)
             if (orient == GTK_ORIENTATION_HORIZONTAL)
                 css = g_strdup_printf (
                     "button{padding:0;margin:0;min-width:%dpx;min-height:0;border:none;}",
-                    bp->plugin_size);
+                    length);
             else
                 css = g_strdup_printf (
                     "button{padding:0;margin:0;min-width:0;min-height:%dpx;border:none;}",
-                    bp->plugin_size);
+                    length);
         }
 
         if (!bp->button_css) {
@@ -245,6 +297,7 @@ load_config (BtPlugin *bp)
     gchar    *legacy = NULL;
     GError   *err    = NULL;
 
+    bp->size_profile       = DEFAULT_SIZE_PROFILE;
     bp->square_button      = DEFAULT_SQUARE_BUTTON;
     bp->plugin_size        = DEFAULT_PLUGIN_SIZE;
     bp->use_panel_icon     = DEFAULT_USE_PANEL_ICON;
@@ -281,6 +334,17 @@ load_config (BtPlugin *bp)
         g_clear_pointer (&legacy, g_free);
         goto out;
     }
+
+    /* Sin la clave (configuración de antes de los perfiles, también la del
+     * archivo único viejo): Personalizado, así el botón se ve igual que
+     * antes de actualizar. Solo una instalación nueva, sin archivo, arranca
+     * en Pequeño. */
+    if (g_key_file_has_key (kf, "appearance", "size_profile", NULL))
+        bp->size_profile = g_key_file_get_integer (kf, "appearance", "size_profile", NULL);
+    else
+        bp->size_profile = BT_SIZE_CUSTOM;
+    if (bp->size_profile < BT_SIZE_SMALL || bp->size_profile > BT_SIZE_CUSTOM)
+        bp->size_profile = DEFAULT_SIZE_PROFILE;
 
     bp->square_button  = g_key_file_get_boolean (kf, "appearance", "square_button",  NULL);
     bp->plugin_size    = g_key_file_get_integer (kf, "appearance", "plugin_size",    NULL);
@@ -358,6 +422,7 @@ save_config (BtPlugin *bp)
         return FALSE;
     }
 
+    g_key_file_set_integer (kf, "appearance", "size_profile",       bp->size_profile);
     g_key_file_set_boolean (kf, "appearance", "square_button",      bp->square_button);
     g_key_file_set_integer (kf, "appearance", "plugin_size",        bp->plugin_size);
     g_key_file_set_boolean (kf, "appearance", "use_panel_icon",     bp->use_panel_icon);
@@ -420,6 +485,11 @@ apply_receive_config (BtPlugin *bp)
 
 typedef struct {
     BtPlugin  *bp;
+    GtkWidget *size_combo;
+    /* Los controles que solo se ven en Personalizado: casilla cuadrado,
+     * etiqueta y control del tamaño del plugin, la línea, casilla del panel,
+     * etiqueta y control del ícono. */
+    GtkWidget *custom_widgets[7];
     GtkWidget *square_check;
     GtkWidget *plugin_spin;
     GtkWidget *panel_icon_check;
@@ -446,6 +516,30 @@ typedef struct {
     GtkWidget *symlink_label;
     GtkWidget *symlink_fix_btn;
 } PropsDialog;
+
+/* Muestra u oculta los controles de Personalizado según el perfil. Con la
+ * ventana no redimensionable, GTK la achica o la agranda sola. */
+static void
+size_custom_sync (PropsDialog *pd)
+{
+    gboolean custom = pd->bp->size_profile == BT_SIZE_CUSTOM;
+    guint    i;
+
+    for (i = 0; i < G_N_ELEMENTS (pd->custom_widgets); i++)
+        gtk_widget_set_visible (pd->custom_widgets[i], custom);
+}
+
+static void
+on_size_profile_changed (GtkComboBox *combo, PropsDialog *pd)
+{
+    gint idx = gtk_combo_box_get_active (combo);
+    if (idx < BT_SIZE_SMALL || idx > BT_SIZE_CUSTOM)
+        return;
+    pd->bp->size_profile = idx;
+    size_custom_sync (pd);
+    save_config (pd->bp);
+    apply_config (pd->bp);
+}
 
 static void
 on_square_toggled (GtkToggleButton *btn, PropsDialog *pd)
@@ -719,14 +813,37 @@ on_configure_plugin (XfcePanelPlugin *plugin, BtPlugin *bp)
 
     gint row = 0;
 
+    GtkWidget *size_label = gtk_label_new (_("Button size:"));
+    gtk_label_set_xalign (GTK_LABEL (size_label), 0.0);
+    pd->size_combo = gtk_combo_box_text_new ();
+    /* El orden tiene que coincidir con BT_SIZE_*. */
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (pd->size_combo),
+                                    _("Small"));
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (pd->size_combo),
+                                    _("Medium"));
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (pd->size_combo),
+                                    _("Large"));
+    gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (pd->size_combo),
+                                    _("Custom"));
+    gtk_combo_box_set_active (GTK_COMBO_BOX (pd->size_combo), bp->size_profile);
+    gtk_widget_set_tooltip_text (pd->size_combo,
+        _("Small, Medium and Large use the panel's icon size and only change "
+          "the space around the icon. Large is a square button. Custom lets "
+          "you set every size yourself."));
+    gtk_grid_attach (GTK_GRID (grid), size_label,     0, row, 1, 1);
+    gtk_grid_attach (GTK_GRID (grid), pd->size_combo, 1, row++, 1, 1);
+
+    /* Desde acá hasta el control del ícono: solo en Personalizado, con
+     * 12 px más de margen que el resto. */
     pd->square_check = gtk_check_button_new_with_label (_("Square button"));
     gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (pd->square_check),
                                   bp->square_button);
+    gtk_widget_set_margin_start (pd->square_check, 12);
     gtk_grid_attach (GTK_GRID (grid), pd->square_check, 0, row++, 2, 1);
 
     GtkWidget *plugin_size_label = gtk_label_new (_("Plugin size:"));
     gtk_label_set_xalign (GTK_LABEL (plugin_size_label), 0.0);
-    gtk_widget_set_margin_start (plugin_size_label, 12);
+    gtk_widget_set_margin_start (plugin_size_label, 24);
     pd->plugin_spin = gtk_spin_button_new_with_range (16, 200, 1);
     gtk_spin_button_set_value (GTK_SPIN_BUTTON (pd->plugin_spin), bp->plugin_size);
     gtk_widget_set_sensitive (pd->plugin_spin, !bp->square_button);
@@ -736,21 +853,31 @@ on_configure_plugin (XfcePanelPlugin *plugin, BtPlugin *bp)
     GtkWidget *sep = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
     gtk_widget_set_margin_top (sep, 4);
     gtk_widget_set_margin_bottom (sep, 4);
+    gtk_widget_set_margin_start (sep, 12);
     gtk_grid_attach (GTK_GRID (grid), sep, 0, row++, 2, 1);
 
     pd->panel_icon_check = gtk_check_button_new_with_label (_("Use panel size"));
     gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (pd->panel_icon_check),
                                   bp->use_panel_icon);
+    gtk_widget_set_margin_start (pd->panel_icon_check, 12);
     gtk_grid_attach (GTK_GRID (grid), pd->panel_icon_check, 0, row++, 2, 1);
 
     GtkWidget *icon_size_label = gtk_label_new (_("Icon size:"));
     gtk_label_set_xalign (GTK_LABEL (icon_size_label), 0.0);
-    gtk_widget_set_margin_start (icon_size_label, 12);
+    gtk_widget_set_margin_start (icon_size_label, 24);
     pd->icon_spin = gtk_spin_button_new_with_range (8, 64, 1);
     gtk_spin_button_set_value (GTK_SPIN_BUTTON (pd->icon_spin), bp->icon_size);
     gtk_widget_set_sensitive (pd->icon_spin, !bp->use_panel_icon);
     gtk_grid_attach (GTK_GRID (grid), icon_size_label, 0, row, 1, 1);
     gtk_grid_attach (GTK_GRID (grid), pd->icon_spin,   1, row++, 1, 1);
+
+    pd->custom_widgets[0] = pd->square_check;
+    pd->custom_widgets[1] = plugin_size_label;
+    pd->custom_widgets[2] = pd->plugin_spin;
+    pd->custom_widgets[3] = sep;
+    pd->custom_widgets[4] = pd->panel_icon_check;
+    pd->custom_widgets[5] = icon_size_label;
+    pd->custom_widgets[6] = pd->icon_spin;
 
     GtkWidget *sep2 = gtk_separator_new (GTK_ORIENTATION_HORIZONTAL);
     gtk_widget_set_margin_top (sep2, 4);
@@ -945,6 +1072,7 @@ on_configure_plugin (XfcePanelPlugin *plugin, BtPlugin *bp)
         gtk_box_pack_start (GTK_BOX (content), obex_frame, FALSE, FALSE, 0);
     }
 
+    g_signal_connect (pd->size_combo,          "changed",       G_CALLBACK (on_size_profile_changed), pd);
     g_signal_connect (pd->square_check,        "toggled",       G_CALLBACK (on_square_toggled),      pd);
     g_signal_connect (pd->plugin_spin,         "value-changed", G_CALLBACK (on_plugin_size_changed), pd);
     g_signal_connect (pd->panel_icon_check,    "toggled",       G_CALLBACK (on_panel_icon_toggled),  pd);
@@ -971,6 +1099,9 @@ on_configure_plugin (XfcePanelPlugin *plugin, BtPlugin *bp)
                               G_CALLBACK (xfce_panel_plugin_unblock_menu), plugin);
 
     gtk_widget_show_all (dialog);
+    /* Después de mostrar todo: si no, show_all vuelve a hacer visibles los
+     * controles de Personalizado. */
+    size_custom_sync (pd);
 }
 
 /* ---------- spinner del panel ---------- */
@@ -1298,11 +1429,16 @@ bt_plugin_new (XfcePanelPlugin *plugin)
         GIcon     *gicon = g_themed_icon_new_from_names ((gchar **) names, -1);
         GtkWidget *init  = gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_BUTTON);
         g_object_unref (gicon);
-        gtk_image_set_pixel_size (GTK_IMAGE (init), bp->icon_size);
+        gtk_image_set_pixel_size (GTK_IMAGE (init), effective_icon_size (bp));
         gtk_box_pack_start (GTK_BOX (bp->icon_box), init, TRUE, TRUE, 0);
     }
 
     bp->spinner = gtk_spinner_new ();
+    /* Del tamaño del ícono y centrada (ver update_panel_icon). */
+    gtk_widget_set_halign (bp->spinner, GTK_ALIGN_CENTER);
+    gtk_widget_set_valign (bp->spinner, GTK_ALIGN_CENTER);
+    gtk_widget_set_size_request (bp->spinner, effective_icon_size (bp),
+                                 effective_icon_size (bp));
     bp->stack   = gtk_stack_new ();
     gtk_stack_add_named (GTK_STACK (bp->stack), bp->icon_box, "icon");
     gtk_stack_add_named (GTK_STACK (bp->stack), bp->spinner,  "spinner");

@@ -6,6 +6,59 @@
 
 #include "popup-private.h"
 
+/* ---------- botones que no ensanchan la ventana ----------
+ *
+ * La ventana tiene un ancho fijo, pero GTK la agranda si lo de adentro no
+ * entra: un botón no se achica por debajo del ancho de su texto en un
+ * renglón. En la fila de acciones van hasta tres botones en el mismo
+ * renglón («Desconectar», «Reconectar», «Olvidar»), y en varios idiomas
+ * (neerlandés, alemán, ruso, turco…) no entran, sobre todo cuando uno pasa a
+ * «Desconectando…» o «Reconectando…». Con el texto del botón partido en
+ * palabras, cuando no hay lugar el botón pasa a dos renglones en vez de
+ * empujar la ventana; si hay lugar, queda en uno, como siempre.
+ *
+ * gtk_button_set_label puede rearmar el texto del botón, así que se vuelve a
+ * aplicar cada vez que cambia (aviso "notify::label", que llega después). */
+static void
+wrap_child_label (GtkWidget *btn)
+{
+    GtkWidget *child = gtk_bin_get_child (GTK_BIN (btn));
+    if (!GTK_IS_LABEL (child))
+        return;
+    gtk_label_set_line_wrap      (GTK_LABEL (child), TRUE);
+    gtk_label_set_line_wrap_mode (GTK_LABEL (child), PANGO_WRAP_WORD);
+    gtk_label_set_justify        (GTK_LABEL (child), GTK_JUSTIFY_CENTER);
+}
+
+static void
+on_wrap_button_label (GObject *btn, GParamSpec *pspec, gpointer user_data)
+{
+    (void) pspec; (void) user_data;
+    wrap_child_label (GTK_WIDGET (btn));
+}
+
+static GtkWidget *
+wrap_button_new (const gchar *label)
+{
+    GtkWidget *b = gtk_button_new_with_label (label);
+    wrap_child_label (b);
+    g_signal_connect (b, "notify::label", G_CALLBACK (on_wrap_button_label),
+                      NULL);
+    return b;
+}
+
+/* Agrega un botón a la fila de acciones (GtkFlowBox). La cajita que la
+ * fila pone alrededor de cada botón no toma el foco: Tab va directo a los
+ * botones, como cuando era una fila común. */
+static void
+action_row_add (GtkWidget *row, GtkWidget *btn)
+{
+    gtk_container_add (GTK_CONTAINER (row), btn);
+    GtkWidget *child = gtk_widget_get_parent (btn);
+    if (GTK_IS_FLOW_BOX_CHILD (child))
+        gtk_widget_set_can_focus (child, FALSE);
+}
+
 /* ---------- realce de la fila abierta ---------- */
 
 void
@@ -732,6 +785,24 @@ on_send_file_clicked (GtkWidget *btn, gpointer rd_ptr)
 
 /* ---------- panel de detalles ---------- */
 
+/* La columna de los nombres de dato («Dirección:», «Nombre del
+ * dispositivo:»…) mide siempre 110 px. Antes, un nombre más largo en otro
+ * idioma (español, italiano, portugués) estiraba su renglón, corría el
+ * valor y podía ensanchar la ventana. Ahora parte en renglones. El tope de
+ * un carácter no achica nada: hace que lo que pide la etiqueta sea su
+ * palabra más larga, y el resto lo pone el pedido fijo de 110 px. */
+static void
+details_key_fixed_width (GtkWidget *l)
+{
+    gtk_label_set_xalign (GTK_LABEL (l), 0.0);
+    gtk_label_set_yalign (GTK_LABEL (l), 0.0);
+    gtk_label_set_line_wrap (GTK_LABEL (l), TRUE);
+    gtk_label_set_line_wrap_mode (GTK_LABEL (l), PANGO_WRAP_WORD);
+    gtk_label_set_max_width_chars (GTK_LABEL (l), 1);
+    gtk_widget_set_size_request (l, 110, -1);
+    gtk_style_context_add_class (gtk_widget_get_style_context (l), "dim-label");
+}
+
 static void
 details_add_row (GtkWidget *box, const gchar *label, const gchar *value)
 {
@@ -741,15 +812,18 @@ details_add_row (GtkWidget *box, const gchar *label, const gchar *value)
     GtkWidget *hbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
 
     GtkWidget *l = gtk_label_new (label);
-    gtk_label_set_xalign (GTK_LABEL (l), 0.0);
-    gtk_widget_set_size_request (l, 110, -1);
-    gtk_style_context_add_class (gtk_widget_get_style_context (l), "dim-label");
+    details_key_fixed_width (l);
     gtk_box_pack_start (GTK_BOX (hbox), l, FALSE, FALSE, 0);
 
+    /* Cortar dentro de una palabra si hace falta: la dirección del aparato
+     * es una sola «palabra» de 17 letras y, con la ventana angosta, sola ya
+     * no entraba. */
     GtkWidget *v = gtk_label_new (value);
     gtk_label_set_xalign (GTK_LABEL (v), 0.0);
+    gtk_label_set_yalign (GTK_LABEL (v), 0.0);
     gtk_label_set_selectable (GTK_LABEL (v), TRUE);
     gtk_label_set_line_wrap  (GTK_LABEL (v), TRUE);
+    gtk_label_set_line_wrap_mode (GTK_LABEL (v), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_max_width_chars (GTK_LABEL (v), 26);
     gtk_box_pack_start (GTK_BOX (hbox), v, TRUE, TRUE, 0);
 
@@ -807,15 +881,18 @@ details_add_alias_editor (RowData *rd, const BtDevice *d)
     GtkWidget *hbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
 
     GtkWidget *l = gtk_label_new (_("Name:"));
-    gtk_label_set_xalign (GTK_LABEL (l), 0.0);
-    gtk_widget_set_size_request (l, 110, -1);
-    gtk_style_context_add_class (gtk_widget_get_style_context (l), "dim-label");
+    details_key_fixed_width (l);
+    gtk_label_set_yalign (GTK_LABEL (l), 0.5);
     gtk_box_pack_start (GTK_BOX (hbox), l, FALSE, FALSE, 0);
 
     GtkWidget *entry = gtk_entry_new ();
     gtk_entry_set_text (GTK_ENTRY (entry), d->name ? d->name : "");
     gtk_entry_set_max_length (GTK_ENTRY (entry), 64);
-    gtk_entry_set_width_chars (GTK_ENTRY (entry), 12);
+    /* Mínimo chico: el campo igual ocupa todo el lugar libre (se estira).
+     * Con 12 letras de mínimo, más la columna de 110 px y el botón
+     * «Renombrar», el renglón no entraba en portugués, ruso ni turco con
+     * el ancho por omisión, y la ventana se ensanchaba al abrir Detalles. */
+    gtk_entry_set_width_chars (GTK_ENTRY (entry), 4);
     gtk_widget_set_hexpand (entry, TRUE);
 
     /* Lo que pasa si se deja vacío, dicho en el mismo campo y en la ayuda
@@ -838,7 +915,14 @@ details_add_alias_editor (RowData *rd, const BtDevice *d)
     g_signal_connect (entry, "activate", G_CALLBACK (on_alias_save), NULL);
     gtk_box_pack_start (GTK_BOX (hbox), entry, TRUE, TRUE, 0);
 
-    GtkWidget *save = gtk_button_new_with_label (_("Rename"));
+    /* Botón chico con un ícono de «listo» y el texto en la ayuda emergente:
+     * con la columna de 110 px, el campo y un botón con texto («Hernoemen»,
+     * «Переименовать») el renglón no entraba con la ventana de 300 px y la
+     * ensanchaba. Enter en el campo hace lo mismo. */
+    GtkWidget *save = gtk_button_new_from_icon_name ("object-select-symbolic",
+                                                     GTK_ICON_SIZE_BUTTON);
+    gtk_widget_set_tooltip_text (save, _("Rename"));
+    gtk_widget_set_valign (save, GTK_ALIGN_CENTER);
     g_signal_connect_swapped (save, "clicked",
                               G_CALLBACK (on_alias_save), entry);
     gtk_box_pack_start (GTK_BOX (hbox), save, FALSE, FALSE, 0);
@@ -892,8 +976,8 @@ on_profile_clicked (GtkWidget *btn, gpointer rd_ptr)
 static GtkWidget *
 profile_button (RowData *rd, const gchar *uuid, gboolean connect)
 {
-    GtkWidget *b = gtk_button_new_with_label (connect ? _("Connect")
-                                                      : _("Disconnect"));
+    GtkWidget *b = wrap_button_new (connect ? _("Connect")
+                                            : _("Disconnect"));
     g_object_set_data_full (G_OBJECT (b), "profile-uuid", g_strdup (uuid),
                             g_free);
     g_object_set_data (G_OBJECT (b), "profile-connect",
@@ -930,22 +1014,37 @@ details_add_profiles (RowData *rd, const BtDevice *d)
         }
         any_audio |= known_profiles[p].audio;
 
-        GtkWidget *hbox = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+        /* Nombre del perfil y sus botones en una caja que pasa a otro
+         * renglón (GtkFlowBox): si entran, como siempre, el nombre a la
+         * izquierda y los botones a la derecha; si no (ventana angosta,
+         * neerlandés), los botones bajan debajo del nombre. En una fila fija
+         * el nombre quedaba en «A…» o partido letra por letra, o la ventana
+         * se ensanchaba. */
+        GtkWidget *flow = gtk_flow_box_new ();
+        gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (flow), GTK_SELECTION_NONE);
+        gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (flow), FALSE);
+        gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (flow), 1);
+        gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (flow), 3);
+        gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (flow), 6);
+        gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (flow), 2);
+
         GtkWidget *l = gtk_label_new (_(known_profiles[p].label));
         gtk_label_set_xalign (GTK_LABEL (l), 0.0);
-        gtk_label_set_ellipsize (GTK_LABEL (l), PANGO_ELLIPSIZE_END);
-        gtk_box_pack_start (GTK_BOX (hbox), l, TRUE, TRUE, 0);
+        gtk_label_set_line_wrap (GTK_LABEL (l), TRUE);
+        gtk_label_set_line_wrap_mode (GTK_LABEL (l), PANGO_WRAP_WORD);
+        gtk_widget_set_hexpand (l, TRUE);
+        action_row_add (flow, l);
 
         /* BlueZ no informa qué perfil está conectado y cuál no, así que no
          * se puede mostrar un interruptor honesto. Con el aparato conectado
-         * se ofrecen las dos acciones; desconectado, solo conectar. */
+         * se ofrecen las dos acciones; desconectado, solo conectar. Cada
+         * botón por su lado: juntos en una caja, «Conectando…» más
+         * «Desconectar» ya no entraban en 300 px ni en inglés. */
+        action_row_add (flow, profile_button (rd, uuid, TRUE));
         if (d->connected)
-            gtk_box_pack_end (GTK_BOX (hbox), profile_button (rd, uuid, FALSE),
-                              FALSE, FALSE, 0);
-        gtk_box_pack_end (GTK_BOX (hbox), profile_button (rd, uuid, TRUE),
-                          FALSE, FALSE, 0);
+            action_row_add (flow, profile_button (rd, uuid, FALSE));
 
-        gtk_box_pack_start (GTK_BOX (rd->details_box), hbox, FALSE, FALSE, 0);
+        gtk_box_pack_start (GTK_BOX (rd->details_box), flow, FALSE, FALSE, 0);
     }
 
     if (any_audio) {
@@ -1243,8 +1342,23 @@ make_device_row (BtDevice *dev, BtPopup *popup)
         g_object_set_data (G_OBJECT (expand_wrap), "error-label", err);
     }
 
-    /* ---- fila de botones ---- */
-    rd->action_row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
+    /* ---- fila de botones ----
+     *
+     * Una caja que pasa a otro renglón (GtkFlowBox) en vez de una fila
+     * fija: con tres botones («Desconectar», «Reconectar», «Olvidar») la
+     * fila no entraba en 300 px en varios idiomas aunque cada botón partiera
+     * su texto (neerlandés: 357 px de mínimo), y ensanchaba la ventana. Así,
+     * el que no entra baja al renglón de abajo. */
+    rd->action_row = gtk_flow_box_new ();
+    gtk_flow_box_set_selection_mode (GTK_FLOW_BOX (rd->action_row),
+                                     GTK_SELECTION_NONE);
+    gtk_flow_box_set_homogeneous (GTK_FLOW_BOX (rd->action_row), FALSE);
+    gtk_flow_box_set_min_children_per_line (GTK_FLOW_BOX (rd->action_row), 1);
+    gtk_flow_box_set_max_children_per_line (GTK_FLOW_BOX (rd->action_row), 3);
+    gtk_flow_box_set_column_spacing (GTK_FLOW_BOX (rd->action_row), 6);
+    gtk_flow_box_set_row_spacing (GTK_FLOW_BOX (rd->action_row), 6);
+    /* Sin halign START: con eso GTK le daba solo su ancho natural, que
+     * calcula para un botón por renglón, y los apilaba aunque entraran. */
     gtk_box_pack_start (GTK_BOX (expand_box), rd->action_row, FALSE, FALSE, 0);
 
     const gchar *primary_label;
@@ -1253,33 +1367,30 @@ make_device_row (BtDevice *dev, BtPopup *popup)
     else if (dev->paired)    primary_label = _("Connect");
     else                     primary_label = _("Pair");
 
-    rd->primary_btn = gtk_button_new_with_label (primary_label);
+    rd->primary_btn = wrap_button_new (primary_label);
     gtk_style_context_add_class (
         gtk_widget_get_style_context (rd->primary_btn), "suggested-action");
     g_signal_connect (rd->primary_btn, "clicked",
                       G_CALLBACK (on_primary_clicked), rd);
-    gtk_box_pack_start (GTK_BOX (rd->action_row), rd->primary_btn,
-                        FALSE, FALSE, 0);
+    action_row_add (rd->action_row, rd->primary_btn);
 
     /* Reconectar: el remedio de un clic para el auricular conectado pero
      * mudo. Solo tiene sentido si hay algo conectado que reconectar. */
     if (dev->connected && !dev->blocked) {
-        rd->reconnect_btn = gtk_button_new_with_label (_("Reconnect"));
+        rd->reconnect_btn = wrap_button_new (_("Reconnect"));
         gtk_widget_set_tooltip_text (rd->reconnect_btn,
             _("Disconnect and connect again. Often fixes a device that is "
               "connected but does not work."));
         g_signal_connect (rd->reconnect_btn, "clicked",
                           G_CALLBACK (on_reconnect_clicked), rd);
-        gtk_box_pack_start (GTK_BOX (rd->action_row), rd->reconnect_btn,
-                            FALSE, FALSE, 0);
+        action_row_add (rd->action_row, rd->reconnect_btn);
     }
 
     if (dev->paired) {
-        rd->forget_btn = gtk_button_new_with_label (_("Forget"));
+        rd->forget_btn = wrap_button_new (_("Forget"));
         g_signal_connect (rd->forget_btn, "clicked",
                           G_CALLBACK (on_forget_clicked), rd);
-        gtk_box_pack_start (GTK_BOX (rd->action_row), rd->forget_btn,
-                            FALSE, FALSE, 0);
+        action_row_add (rd->action_row, rd->forget_btn);
     }
 
     /* ---- confirmación de "olvidar" ---- */
@@ -1306,12 +1417,12 @@ make_device_row (BtDevice *dev, BtPopup *popup)
         GtkWidget *btns = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
         gtk_box_pack_start (GTK_BOX (rd->confirm_box), btns, FALSE, FALSE, 0);
 
-        GtkWidget *cancel = gtk_button_new_with_label (_("Cancel"));
+        GtkWidget *cancel = wrap_button_new (_("Cancel"));
         g_signal_connect (cancel, "clicked",
                           G_CALLBACK (on_forget_cancel_clicked), rd);
         gtk_box_pack_start (GTK_BOX (btns), cancel, FALSE, FALSE, 0);
 
-        GtkWidget *confirm = gtk_button_new_with_label (_("Forget"));
+        GtkWidget *confirm = wrap_button_new (_("Forget"));
         gtk_style_context_add_class (gtk_widget_get_style_context (confirm),
                                      "destructive-action");
         g_signal_connect (confirm, "clicked",
@@ -1328,7 +1439,7 @@ make_device_row (BtDevice *dev, BtPopup *popup)
      * Contra conocida: varios teléfonos publican ese perfil recién después
      * de emparejarse, así que la acción puede aparecer recién ahí. */
     if (bt_obex_device_can_receive (dev->uuids)) {
-        rd->send_btn = gtk_button_new_with_label (_("Send file…"));
+        rd->send_btn = wrap_button_new (_("Send file…"));
         gtk_widget_set_halign (rd->send_btn, GTK_ALIGN_START);
         g_signal_connect (rd->send_btn, "clicked",
                           G_CALLBACK (on_send_file_clicked), rd);
@@ -1340,6 +1451,9 @@ make_device_row (BtDevice *dev, BtPopup *popup)
     if (dev->paired) {
         rd->trust_check = gtk_check_button_new_with_label (
                               _("Connect automatically"));
+        wrap_child_label (rd->trust_check);
+        gtk_label_set_justify (GTK_LABEL (gtk_bin_get_child (
+                               GTK_BIN (rd->trust_check))), GTK_JUSTIFY_LEFT);
         gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (rd->trust_check),
                                       dev->trusted);
         rd->trust_handler = g_signal_connect (rd->trust_check, "toggled",

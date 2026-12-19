@@ -138,23 +138,38 @@ de componente «popover» (`BtPopupFrame`): el tema le pone fondo, borde,
 esquinas y colores de letra como a sus popovers (los temas escriben sus
 reglas para el componente, no para una clase). Si hay compositor (siempre en
 Wayland; en X11 cuando está activo el de xfwm4 u otro), la ventana tiene
-transparencia y se ven las esquinas redondeadas; sin compositor, la caja
-queda con esquinas rectas. Si el compositor se prende o se apaga con la
+transparencia en los tres estilos, y en flotante se ven las esquinas
+redondeadas; sin compositor, la caja queda con esquinas rectas. Si el compositor se prende o se apaga con la
 ventana abierta, el cambio se aplica en la próxima apertura. La ventana mide
 lo configurado en los dos modos. No pintar solo el fondo del popover detrás
 de un contenido común: con temas como Numix la letra queda ilegible.
 
 **Estilo de la ventana** (Propiedades, clave `popup_style`): Automático
 flota y redondea solo si hay compositor y el tema les pone radio a sus
-popovers; Flotante siempre queda despegada 6 px; Pegada al panel no usa
-transparencia, deja las esquinas rectas y pega la ventana al panel y al
-borde. El diálogo de Propiedades se crea sin padre a propósito: en Wayland,
+popovers; Flotante siempre queda despegada 6 px; Pegada al panel deja
+las esquinas rectas y pega la ventana al panel y al borde; con compositor
+la ventana igual tiene transparencia (no se nota, porque el marco recto la
+cubre entera), y por eso también tiene el fundido. El diálogo de Propiedades se crea sin padre a propósito: en Wayland,
 con el panel como padre, las listas desplegables salen fuera de lugar.
+
+**Tamaño del botón** (Propiedades, primera fila de Apariencia, clave
+`size_profile`). Receta común con los complementos de red y de extraíbles
+(`receta-perfiles-tamano.md`): mismos nombres, medidas y palabras.
+Pequeño (0) mide justo el ícono; Mediano (1), Pequeño más 3/8 del camino
+hasta Grande, redondeado a par; Grande (2), cuadrado del alto de una fila;
+Personalizado (3), los controles de siempre, que solo se ven en ese perfil.
+Los tres primeros usan el tamaño de íconos del panel
+(`effective_icon_size`). Instalación nueva: Pequeño; un archivo sin la
+clave (configuración anterior, también el archivo único viejo):
+Personalizado, para que el panel se vea igual que antes. La ruedita del
+botón se fija al tamaño del ícono y centrada: si no, se estira a todo el
+botón.
 
 **Animaciones** (Propiedades, «Activar animaciones», clave `animations`,
 marcada de entrada). El panel de una fila se despliega y se pliega
 (150 ms), «Detalles» igual, y el menú aparece y se va con un fundido
-(100 ms, solo con ventana transparente). El fundido de salida es solo para
+(100 ms, solo con ventana transparente, es decir con compositor, en
+cualquier estilo). El fundido de salida es solo para
 lo que cierra el usuario (Escape, clic afuera, botón del panel); en Wayland,
 un clic en otra ventana lo cierra el compositor y corta de golpe. El cierre
 está partido en dos: el lógico (soltar la captura, el botón del panel, el

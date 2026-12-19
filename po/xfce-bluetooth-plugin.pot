@@ -814,3 +814,30 @@ msgid ""
 "Smooth transitions when opening the window and when expanding a device or "
 "its details."
 msgstr ""
+
+#: plugin.c:816
+msgid "Button size:"
+msgstr ""
+
+#: plugin.c:821
+msgid "Small"
+msgstr ""
+
+#: plugin.c:823
+msgid "Medium"
+msgstr ""
+
+#: plugin.c:825
+msgid "Large"
+msgstr ""
+
+#: plugin.c:827
+msgid "Custom"
+msgstr ""
+
+#: plugin.c:830
+msgid ""
+"Small, Medium and Large use the panel's icon size and only change the "
+"space around the icon. Large is a square button. Custom lets you set every "
+"size yourself."
+msgstr ""

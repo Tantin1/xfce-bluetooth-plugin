@@ -484,10 +484,38 @@ typedef GtkBox      BtPopupMenuFrame;
 typedef GtkBoxClass BtPopupMenuFrameClass;
 G_DEFINE_TYPE (BtPopupMenuFrame, bt_popup_menu_frame, GTK_TYPE_BOX)
 
+/* El ancho que el marco dice «preferir» no pasa nunca del ancho configurado.
+ *
+ * GtkWindow toma el ancho NATURAL de lo que tiene adentro (el que haría
+ * falta para que cada texto entre en un renglón), no el mínimo. Así, aunque
+ * los botones y textos sepan partirse en renglones o cortarse con «…», un
+ * botón largo en otro idioma ensanchaba la ventana igual: «Reconectando…»
+ * en neerlandés, la fila de acciones, «Buscando…». Con el natural recortado
+ * al ancho pedido (el de la ventana), GTK le da ese ancho y lo de adentro se
+ * acomoda partiéndose. Solo si ni partido entra (el mínimo es mayor) la
+ * ventana crece: eso ya es un error de diseño que hay que corregir donde
+ * está. Medido en un panel real (0073). */
+static void
+bt_popup_menu_frame_get_preferred_width (GtkWidget *widget,
+                                         gint *minimum, gint *natural)
+{
+    GTK_WIDGET_CLASS (bt_popup_menu_frame_parent_class)->get_preferred_width (
+        widget, minimum, natural);
+
+    GtkWidget *top = gtk_widget_get_toplevel (widget);
+    gint target = -1;
+    if (GTK_IS_WINDOW (top))
+        gtk_widget_get_size_request (top, &target, NULL);
+    if (target > 0 && *natural > target)
+        *natural = MAX (*minimum, target);
+}
+
 static void
 bt_popup_menu_frame_class_init (BtPopupMenuFrameClass *klass)
 {
-    gtk_widget_class_set_css_name (GTK_WIDGET_CLASS (klass), "menu");
+    GtkWidgetClass *wclass = GTK_WIDGET_CLASS (klass);
+    gtk_widget_class_set_css_name (wclass, "menu");
+    wclass->get_preferred_width = bt_popup_menu_frame_get_preferred_width;
 }
 
 static void
@@ -534,9 +562,6 @@ popup_apply_rounding (BtPopup *popup, gboolean rounded)
         gtk_style_context_remove_class (wctx, "bt-rounded");
 }
 
-/* ¿Corresponde redondear ahora? Si cambió y la ventana está oculta, se
- * aplica; si está abierta, queda para la próxima apertura (popup_show
- * vuelve a llamar acá antes de mostrarla). */
 /* Esquinas del marco de menú. Los menús casi nunca tienen radio, así que se
  * le pone el que el tema da a sus POPOVERS, solo en flotante con
  * transparencia (con la ventana opaca las esquinas se pintarían con el fondo
@@ -571,6 +596,9 @@ popup_set_round (BtPopup *popup, gint radius)
  * plugin de red. */
 #define POPUP_ROUND_MIN 6
 
+/* ¿Transparencia y esquinas, ahora? Si cambió y la ventana está oculta, se
+ * aplica; si está abierta, queda para la próxima apertura (popup_show
+ * vuelve a llamar acá antes de mostrarla). */
 static void
 popup_update_rounding (BtPopup *popup)
 {
@@ -597,16 +625,21 @@ popup_update_rounding (BtPopup *popup)
         break;
     }
 
-    /* "Pegada" implica siempre sin transparencia y con esquinas rectas: con
-     * un tema de 3 px no queda pegada con puntas apenas redondas. */
-    gboolean want = popup->floating && composited;
+    /* Transparencia siempre que haya compositor, en los tres estilos: es lo
+     * que permite el fundido de entrada y de salida (el marco se vuelve
+     * transparente y deja ver lo de atrás). Pegada no cambia de aspecto: el
+     * marco de menú es recto y cubre la ventana entera, así que el fondo
+     * transparente de la ventana no se ve nunca. Los menús nativos de GTK
+     * hacen lo mismo: con compositor usan una ventana con transparencia. */
+    gboolean want = composited;
     if (want != popup->rounded)
         popup_apply_rounding (popup, want);
 
     /* Los colores son siempre los del menú; el estilo solo decide la
      * separación y las esquinas: redondeadas con el radio de los popovers
-     * del tema si flota con transparencia, rectas en cualquier otro caso. */
-    popup_set_round (popup, want ? radius : 0);
+     * del tema si flota con transparencia, rectas en cualquier otro caso
+     * ("pegada" con un tema de 3 px no queda con puntas apenas redondas). */
+    popup_set_round (popup, popup->floating && want ? radius : 0);
 }
 
 /* GTK no actualiza el estilo de los widgets de una ventana OCULTA (lo hace
@@ -856,7 +889,14 @@ on_op_result (gboolean success, const gchar *error_name,
             g_free (adp_path); g_free (dev_path);
         } else {
             /* Conectar / desconectar / olvidar: cerramos el expand y dejamos
-             * que el refresco redibuje la fila con el estado nuevo. */
+             * que el refresco redibuje la fila con el estado nuevo.
+             *
+             * Los botones se devuelven a su texto ANTES: si el aparato
+             * termina igual que empezó (Reconectar: conectado → conectado,
+             * o un perfil puntual), la fila no cambia, el refresco por
+             * diferencia no la rehace y el botón quedaba para siempre en
+             * «Reconectando…» y apagado. */
+            op_restore_widgets (op);
             if (op->expand_box && GTK_IS_WIDGET (op->expand_box)) {
                 gtk_widget_hide (op->expand_box);
                 if (popup->current_expand_box == op->expand_box)
@@ -1143,8 +1183,9 @@ on_refresh_reenable (gpointer popup_ptr)
     popup->scanning = FALSE;
     if (popup->refresh_button && GTK_IS_WIDGET (popup->refresh_button)) {
         gtk_widget_set_sensitive (popup->refresh_button, TRUE);
-        if (popup->refresh_label && GTK_IS_LABEL (popup->refresh_label))
-            gtk_label_set_text (GTK_LABEL (popup->refresh_label), _("Search"));
+        if (popup->refresh_label && GTK_IS_STACK (popup->refresh_label))
+            gtk_stack_set_visible_child_name (GTK_STACK (popup->refresh_label),
+                                              "search");
     }
     return G_SOURCE_REMOVE;
 }
@@ -1158,8 +1199,9 @@ on_refresh_clicked (GtkWidget *btn, BtPopup *popup)
 
     popup->scanning = TRUE;
     gtk_widget_set_sensitive (popup->refresh_button, FALSE);
-    if (popup->refresh_label && GTK_IS_LABEL (popup->refresh_label))
-        gtk_label_set_text (GTK_LABEL (popup->refresh_label), _("Searching…"));
+    if (popup->refresh_label && GTK_IS_STACK (popup->refresh_label))
+        gtk_stack_set_visible_child_name (GTK_STACK (popup->refresh_label),
+                                          "searching");
 
     /* NO parar antes de arrancar. StopDiscovery es asíncrono: cuando el
      * StartDiscovery de la línea siguiente leía el estado, Discovering todavía
@@ -1611,6 +1653,10 @@ popup_build_bottom_zone (BtPopup *popup)
 
     GtkWidget *disc_label = gtk_label_new (_("Visible to other devices"));
     gtk_label_set_xalign (GTK_LABEL (disc_label), 0.0);
+    /* Parte en dos renglones si no entra (ruso, con la ventana angosta), en
+     * vez de ensanchar la ventana. */
+    gtk_label_set_line_wrap (GTK_LABEL (disc_label), TRUE);
+    gtk_label_set_line_wrap_mode (GTK_LABEL (disc_label), PANGO_WRAP_WORD);
     gtk_box_pack_start (GTK_BOX (disc_row), disc_label, TRUE, TRUE, 0);
 
     popup->discoverable_switch = gtk_switch_new ();
@@ -1784,8 +1830,9 @@ popup_create (XfcePanelPlugin *plugin, GtkWidget *button)
 
 /* La ventana aparece de golpe, en su lugar y con su tamaño final; lo único
  * que se anima es la opacidad del marco. Solo con la ventana transparente
- * (compositor): con la ventana opaca, debajo del contenido se vería el fondo
- * de la ventana, de otro color, durante el fundido. */
+ * (compositor, en los tres estilos): con la ventana opaca, debajo del
+ * contenido se vería el fondo de la ventana, de otro color, durante el
+ * fundido. */
 static gboolean
 popup_fade_tick (GtkWidget *frame, GdkFrameClock *clock, gpointer user_data)
 {
