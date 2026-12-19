@@ -55,8 +55,8 @@ cercanía.
 ### Con un paquete (lo más fácil)
 
 Consultá la [página de versiones](https://github.com/Tantin1/xfce-bluetooth-plugin/releases)
-para ver si hay paquetes disponibles para Debian 12, Debian 13, Ubuntu 24.04
-y Arch. Si hay uno compatible, descargalo y, desde la carpeta donde quedó:
+para ver si hay paquetes disponibles para Debian 12, Debian 13, Ubuntu 24.04,
+Arch y Fedora. Si hay uno compatible, descargalo y, desde la carpeta donde quedó:
 
 ```bash
 # Debian y Ubuntu (el nombre exacto cambia con la versión y el sistema)
@@ -64,6 +64,9 @@ sudo apt install ./xfce-bluetooth-plugin_*.deb
 
 # Arch
 sudo pacman -U xfce-bluetooth-plugin-*.pkg.tar.zst
+
+# Fedora
+sudo dnf install ./xfce-bluetooth-plugin-*.rpm
 ```
 
 Después, `xfce4-panel -r` y agregalo como se explica al final del punto 2.
@@ -85,6 +88,13 @@ En Arch y derivadas:
 
 ```bash
 sudo pacman -S --needed base-devel meson ninja gettext gtk3 xfce4-panel libnotify
+```
+
+En Fedora:
+
+```bash
+sudo dnf install gcc meson ninja-build gettext gtk3-devel xfce4-panel-devel \
+                 libnotify-devel
 ```
 
 `libnotify` es opcional: sin ella el complemento compila igual, solo que sin
@@ -130,7 +140,7 @@ También se puede compilar con CMake; está explicado en
 
 - **El servicio de transferencia de archivos**, solo si querés enviar o
   recibir archivos. Viene en un paquete aparte: `bluez-obex` en Arch,
-  `bluez-obexd` en Debian. En algunas distribuciones con systemd, además,
+  `bluez-obexd` en Debian y Fedora. En algunas distribuciones con systemd, además,
   hay que encenderlo (sin systemd no hace falta: lo arranca el sistema solo
   cuando se lo necesita):
 
@@ -148,6 +158,7 @@ Si lo instalaste con un paquete:
 ```bash
 sudo apt remove xfce-bluetooth-plugin      # Debian y Ubuntu
 sudo pacman -R xfce-bluetooth-plugin       # Arch
+sudo dnf remove xfce-bluetooth-plugin      # Fedora
 xfce4-panel -r
 ```
 

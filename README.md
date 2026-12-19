@@ -53,7 +53,7 @@ alphabetical order, and nearby unpaired ones last, grouped by distance.
 ### From a package (easiest)
 
 Check the project's [releases page](https://github.com/Tantin1/xfce-bluetooth-plugin/releases)
-for packages built for Debian 12, Debian 13, Ubuntu 24.04 and Arch. If a
+for packages built for Debian 12, Debian 13, Ubuntu 24.04, Arch and Fedora. If a
 compatible package is available, download it and, from the folder where it
 was saved:
 
@@ -63,6 +63,9 @@ sudo apt install ./xfce-bluetooth-plugin_*.deb
 
 # Arch
 sudo pacman -U xfce-bluetooth-plugin-*.pkg.tar.zst
+
+# Fedora
+sudo dnf install ./xfce-bluetooth-plugin-*.rpm
 ```
 
 Then run `xfce4-panel -r` and add it as explained at the end of step 2.
@@ -84,6 +87,13 @@ On Arch and derivatives:
 
 ```bash
 sudo pacman -S --needed base-devel meson ninja gettext gtk3 xfce4-panel libnotify
+```
+
+On Fedora:
+
+```bash
+sudo dnf install gcc meson ninja-build gettext gtk3-devel xfce4-panel-devel \
+                 libnotify-devel
 ```
 
 `libnotify` is optional: without it the plugin still builds, just without
@@ -128,7 +138,7 @@ Building with CMake is also possible; see [DESARROLLO.md](DESARROLLO.md)
 
 - **The file transfer service**, only if you want to send or receive files.
   It comes in a separate package: `bluez-obex` on Arch, `bluez-obexd` on
-  Debian. On some distributions with systemd it also has to be enabled
+  Debian and Fedora. On some distributions with systemd it also has to be enabled
   (without systemd there is nothing to enable: the system starts it on
   demand):
 
@@ -146,6 +156,7 @@ If you installed a package:
 ```bash
 sudo apt remove xfce-bluetooth-plugin      # Debian and Ubuntu
 sudo pacman -R xfce-bluetooth-plugin       # Arch
+sudo dnf remove xfce-bluetooth-plugin      # Fedora
 xfce4-panel -r
 ```
 

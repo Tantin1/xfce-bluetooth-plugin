@@ -1,18 +1,27 @@
-# Arma los paquetes para Debian 12, Debian 13, Ubuntu 24.04 y Arch.
+# Arma los paquetes para Debian 12, Debian 13, Ubuntu 24.04, Arch y Fedora.
 #
-# - Al subir una etiqueta de versión (por ejemplo v0.1.1): arma los cuatro y
+# - En cada envío («push») a cualquier rama: arma los cinco y los deja para
+#   descargar en la página de esa ejecución, sin publicar nada. Si llega
+#   otro envío a la misma rama antes de terminar, el anterior se cancela.
+# - Al subir una etiqueta de versión (por ejemplo v0.1.1): arma los cinco y
 #   los adjunta a una publicación de versión («Release») de GitHub. La
 #   etiqueta tiene que coincidir con la versión de meson.build.
-# - A mano, desde la pestaña «Actions» → «Paquetes» → «Run workflow»: arma
-#   los cuatro y los deja para descargar en la página de esa ejecución, sin
-#   publicar nada.
+# - A mano, desde la pestaña «Actions» → «Paquetes» → «Run workflow»: igual
+#   que un envío a una rama.
 
 name: Paquetes
 
 on:
   push:
+    branches: ['**']
     tags: ['v*']
   workflow_dispatch:
+
+# Una sola ejecución por rama: un envío nuevo cancela la anterior. Las de
+# una etiqueta nunca se cancelan (publican la versión).
+concurrency:
+  group: paquetes-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -153,10 +162,61 @@ jobs:
           path: salida/*.pkg.tar.zst
           if-no-files-found: error
 
+  fedora:
+    name: Fedora
+    needs: version
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar lo necesario para compilar
+        run: |
+          dnf install -y rpm-build tar gzip
+          dnf builddep -y packaging/fedora/xfce-bluetooth-plugin.spec
+
+      - name: Armar el paquete
+        shell: bash
+        run: |
+          # Todo en una carpeta aparte, fuera del código: rpmbuild la arma
+          # entera (SOURCES, RPMS...).
+          top=/tmp/rpm
+          mkdir -p "$top/SOURCES" "$top/SPECS"
+          cp packaging/fedora/xfce-bluetooth-plugin.spec "$top/SPECS/"
+          sed -i "s/^Version:.*/Version:        $VERSION/" \
+            "$top/SPECS/xfce-bluetooth-plugin.spec"
+          # El código de este mismo envío, con el nombre que espera el
+          # archivo de receta: así no se descarga nada de GitHub.
+          tar czf "$top/SOURCES/xfce-bluetooth-plugin-$VERSION.tar.gz" \
+            --exclude=./.git \
+            --transform "s,^\.,xfce-bluetooth-plugin-$VERSION," .
+          # Sin los paquetes aparte de depuración (-debuginfo y
+          # -debugsource): nadie los necesita, igual que el -dbgsym de Debian.
+          rpmbuild -bb --define "_topdir $top" --define "debug_package %{nil}" \
+            "$top/SPECS/xfce-bluetooth-plugin.spec"
+          mkdir -p salida
+          mv "$top"/RPMS/*/*.rpm salida/
+
+      - name: Comprobar el contenido
+        run: |
+          for p in salida/*.rpm; do
+            rpm -qip "$p"
+            rpm -qlp "$p"
+            rpm -qRp "$p"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paquete-fedora
+          path: salida/*.rpm
+          if-no-files-found: error
+
   publicar:
     name: Publicar la versión
     if: github.ref_type == 'tag'
-    needs: [deb, arch]
+    needs: [deb, arch, fedora]
     runs-on: ubuntu-latest
     permissions:
       contents: write

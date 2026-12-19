@@ -243,15 +243,17 @@ paquetes armados acá es obligatoria (es chica y viene en cualquier Xfce).
 
 ### Paquetes automáticos (GitHub Actions)
 
-`.github/workflows/paquetes.yml` arma cuatro paquetes: Debian 12, Debian 13
-y Ubuntu 24.04 (`.deb`, cada uno en su sistema, dentro de un contenedor) y
-Arch (`.pkg.tar.zst`).
+`.github/workflows/paquetes.yml` arma cinco paquetes: Debian 12, Debian 13
+y Ubuntu 24.04 (`.deb`, cada uno en su sistema, dentro de un contenedor),
+Arch (`.pkg.tar.zst`) y Fedora (`.rpm`, la última versión de Fedora).
 
+- **En cada envío** a cualquier rama, los deja como archivos descargables
+  de esa ejecución, sin publicar. Un envío nuevo a la misma rama cancela
+  la ejecución anterior que no haya terminado.
 - **Al subir una etiqueta** `v<versión>`, los adjunta a una publicación de
   versión. La etiqueta tiene que coincidir con la `version` de
   `meson.build`; si no, el flujo se corta con un error que lo dice.
-- **A mano** (Actions → Paquetes → Run workflow), los deja como archivos
-  descargables de esa ejecución, sin publicar.
+- **A mano** (Actions → Paquetes → Run workflow), igual que un envío.
 
 Para publicar una versión nueva: cambiar `version` en `meson.build` (y en
 `plugin.c`, en la ventana «Acerca de»), subir el cambio, y después
@@ -270,10 +272,26 @@ Los archivos de empaquetado:
 - `packaging/arch/PKGBUILD`: baja el código de la etiqueta en GitHub; el
   flujo le deja al lado el comprimido con el mismo nombre y makepkg no
   descarga nada. Sirve tal cual como base para el AUR.
+- `packaging/fedora/xfce-bluetooth-plugin.spec`: lo mismo para Fedora. El
+  flujo pone el comprimido en `SOURCES` con el nombre del `Source0` y
+  cambia `Version`. Fuerza `plugin_dir` a `%{_libdir}/xfce4/panel/plugins`
+  (`/usr/lib64/...`, donde mira el panel de Fedora). No se arman los
+  paquetes de depuración (`debug_package %{nil}`). El servicio de
+  transferencia va como `Recommends: bluez-obexd`, el mismo nombre que en
+  Debian.
 
 Para armar el `.deb` a mano en Debian o Ubuntu:
 
 ```bash
 sudo apt install build-essential && sudo apt build-dep ./
 dpkg-buildpackage -us -uc -b      # el paquete queda en la carpeta de arriba
+```
+
+Para armar el `.rpm` a mano en Fedora, desde una versión publicada:
+
+```bash
+sudo dnf install rpm-build rpmdevtools
+sudo dnf builddep packaging/fedora/xfce-bluetooth-plugin.spec
+spectool -g -R packaging/fedora/xfce-bluetooth-plugin.spec
+rpmbuild -bb packaging/fedora/xfce-bluetooth-plugin.spec   # queda en ~/rpmbuild/RPMS
 ```
